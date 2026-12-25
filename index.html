@@ -369,7 +369,7 @@ function desenha(){
  g.textAlign="center";g.fillText(tempo(T),W/2,s+43);
  g.textAlign="right";g.fillText("Abates: "+abates,W-12,s+43);
  const chefe=ini.a.find(e=>e.boss);
- if(chefe){g.textAlign="center";g.fillText("Jacaré Gigante",W/2,s+68);barra(s+76,16,chefe.hp/chefe.max,["#ff5a5f","#ff8c2a","#c65bff"][(chefe.fase||1)-1]);g.fillStyle="#fff";g.fillRect(W/3,s+76,2,16);g.fillRect(W*2/3,s+76,2,16)}
+ if(chefe){g.textAlign="center";g.fillText(chefe.nome||"Jacaré Gigante",W/2,s+68);barra(s+76,16,chefe.hp/chefe.max,["#ff5a5f","#ff8c2a","#c65bff"][(chefe.fase||1)-1]);g.fillStyle="#fff";g.fillRect(W/3,s+76,2,16);g.fillRect(W*2/3,s+76,2,16)}
  g.shadowBlur=0;
  hud();
  if(joy){g.lineWidth=3;g.strokeStyle="#fff7";g.beginPath();g.arc(joy.x,joy.y,55,0,TAU);g.stroke();elipse(g,joy.x+joy.kx*55,joy.y+joy.ky*55,23,23,"#fff8")}
@@ -532,7 +532,7 @@ coruja:sprite(c=>{elipse(c,0,2,13,17,"#9a6b3f");elipse(c,0,8,8,9,"#e6c99a");for(
 for(const k in ART)contorno(ART[k][0]);
 
 let al=[],recruta=null,penas=[],itens=[],lama=[],coracoes=[],prxAl,prxIt,rel=0,x2=0,hpA=100,seqI=0;
-const vagas=()=>Math.min(6,1+(P.nivel/6|0)+lv("vaga"));
+const vagas=()=>Math.min(6,2+(P.nivel/5|0)+lv("vaga")+(meta.up.vaga||0));
 const vidaAl=a=>BICHO[a.k][1]*(1+P.nivel*.1)*(1+.25*lv("avida"));
 const forca=()=>(8+P.nivel*2)*(1+.25*lv("adano"));
 const ativo=a=>a.fora<=0;
@@ -554,9 +554,9 @@ function coleta(k){som("nivel");particulas(P.x,P.y,ICO[k][0],30,240);
  if(k=="bomba"){fala("Melancia dourada!");branco=.5;tremor=14;fx.novo({tipo:"boom",x:P.x,y:P.y,t:.5,dur:.5,R:420});for(const e of ini.a)if(Math.hypot(e.x-P.x,e.y-P.y)<420)fere(e,250+T)}}
 
 function aliados(dt){
- prxAl-=dt;if(!recruta&&prxAl<=0&&al.length<vagas()){const l=Object.keys(BICHO).filter(k=>!al.some(a=>a.k==k)),a=rnd(0,TAU);recruta={k:l[Math.random()*l.length|0],x:P.x+Math.cos(a)*230,y:P.y+Math.sin(a)*230};fala(BICHO[recruta.k][0]+" quer entrar no bando!")}
+ prxAl-=dt;if(!recruta&&prxAl<=0&&al.length<vagas()){const l=Object.keys(BICHO).filter(k=>!al.some(a=>a.k==k)),a=rnd(0,TAU);recruta={k:l[Math.random()*l.length|0],x:P.x+Math.cos(a)*110,y:P.y+Math.sin(a)*110,esp:5};anuncia(BICHO[recruta.k][0]+" quer entrar no bando!","Encoste para recrutar!")}
  if(recruta){const d=Math.hypot(recruta.x-P.x,recruta.y-P.y);if(d>900){recruta.x+=(P.x-recruta.x)*.5;recruta.y+=(P.y-recruta.y)*.5}
-  if(d<34){const a={k:recruta.k,x:recruta.x,y:recruta.y,cd:1,inv:2,fora:0,face:1};a.hp=vidaAl(a);al.push(a);recruta=null;prxAl=30;som("nivel");for(let i=0;i<8;i++)coracoes.push({x:a.x+rnd(-20,20),y:a.y+rnd(-10,10),t:rnd(.6,1.4)});fala(BICHO[a.k][0]+" entrou no bando!")}}
+  if(d<34){const a={k:recruta.k,x:recruta.x,y:recruta.y,cd:1,inv:2,fora:0,face:1};a.hp=vidaAl(a);al.push(a);recruta=null;prxAl=rnd(45,60);som("nivel");for(let i=0;i<8;i++)coracoes.push({x:a.x+rnd(-20,20),y:a.y+rnd(-10,10),t:rnd(.6,1.4)});anuncia("Novo aliado: "+BICHO[a.k][0]+"!","Ele "+FAZ[a.k])}}
  al.forEach((a,i)=>{
   if(a.fora>0){a.fora-=dt;a.x+=a.fx*45*dt;a.y+=a.fy*45*dt;if(a.fora<=0){a.hp=vidaAl(a);a.x=P.x;a.y=P.y;a.inv=2;fala(BICHO[a.k][0]+" voltou!")}return}
   a.cd-=dt;a.inv-=dt;const ang=i*TAU/Math.max(3,al.length)+2.5;let tx=P.x+Math.cos(ang)*62,ty=P.y+Math.sin(ang)*50;
@@ -595,18 +595,123 @@ const _ex=extras;extras=function(){const t=performance.now()/1000,pul=1+Math.sin
  if(lv("aura")){const R=65+12*lv("aura");elipse(g,P.x,P.y,R,R,"#e8ff6a22");for(let i=0;i<8;i++){const a=t*1.5+i*.785;elipse(g,P.x+Math.cos(a)*R*.85,P.y+Math.sin(a)*R*.85,3,3,"#fbffb0")}}
  _ex();
  for(const o of itens){elipse(g,o.x,o.y,27*pul,27*pul,"#fff6a055");g.drawImage(IC[o.k],o.x-18*pul,o.y-18*pul,36*pul,36*pul)}
- if(recruta){g.strokeStyle="#ff8fb1";g.lineWidth=4;g.beginPath();g.arc(recruta.x,recruta.y+4,32*pul,0,TAU);g.stroke();bicho(recruta.k,recruta.x,recruta.y,1,false);g.drawImage(IC.coracao,recruta.x-11,recruta.y-52-pul*4,22,22)}
  for(const a of al){if(!ativo(a)&&a.fora<30)continue;bicho(a.k,a.x,a.y+(ativo(a)?0:Math.abs(Math.sin(t*6))*5),ativo(a)?a.face:a.fx<0?-1:1,a.anda||!ativo(a));if(ativo(a)){g.fillStyle="#24140c";g.fillRect(a.x-16,a.y-34,32,5);g.fillStyle="#7dff8a";g.fillRect(a.x-15,a.y-33,30*clamp(a.hp/vidaAl(a),0,1),3)}}
  for(const p of penas)elipse(g,p.x,p.y,10,3,p.c,Math.atan2(p.vy,p.vx));
  for(const c of coracoes)g.drawImage(IC.coracao,c.x-8,c.y-8,16,16);
  if(P.sh>0){g.strokeStyle="#c58a4a";g.lineWidth=2+P.sh/20;g.beginPath();g.arc(P.x,P.y-3,32,0,TAU);g.stroke()}
  if(rel>0)for(const e of ini.a){g.fillStyle="#9fd0ff55";g.fillRect(e.x-4,e.y-e.r-8,8,8)}
  const seta=(o,k)=>{const x=o.x-P.x,y=o.y-P.y;if(Math.abs(x)<W/S/2&&Math.abs(y)<H/S/2)return;const m=Math.min((W/S/2-28)/Math.abs(x||1),(H/S/2-28)/Math.abs(y||1));g.drawImage(IC[k],P.x+x*m-13,P.y+y*m-13,26,26)};
- if(recruta)seta(recruta,"coracao");if(al.some(a=>a.k=="coruja"&&ativo(a))){itens.forEach(o=>seta(o,o.k));baus.forEach(o=>seta(o,"xp2"))}};
+ if(al.some(a=>a.k=="coruja"&&ativo(a))){itens.forEach(o=>seta(o,o.k));baus.forEach(o=>seta(o,"xp2"))}};
 const _hud=hud;hud=function(){_hud();const y=$("safe").offsetHeight+112;
  for(let i=0;i<vagas();i++){const a=al[i],x=12+i*38;elipse(g,x+17,y+17,17,17,"#092423cc");if(a){g.globalAlpha=ativo(a)?1:.35;g.drawImage(ART[a.k][0],x-2,y-2,38,38);g.globalAlpha=1}else{g.fillStyle="#fff7";g.textAlign="center";g.fillText("+",x+17,y+23)}}
  g.textAlign="left";g.font="bold 14px Trebuchet MS";g.fillStyle="#fff6dc";[[x2,"XP em dobro"],[rel,"Inimigos lentos"]].filter(e=>e[0]>0).forEach((e,i)=>g.fillText(e[1]+" "+Math.ceil(e[0])+"s",12,y+52+i*18))};
 const _co=comeca;comeca=function(){_co();al=[];recruta=null;penas=[];itens=[];lama=[];coracoes=[];prxAl=20;prxIt=15;rel=x2=seqI=0;hpA=100;Object.assign(P,{sh:0,calma:0,cor:0,folCd:0,lc:0,au:0})};
+</script>
+<script>
+"use strict";
+/* ===== ALIADOS ÓBVIOS, HERÓIS, BIOMAS, LOJA, EVENTOS, CHEFÕES ===== */
+meta.m=meta.m||0;meta.up=meta.up||{};const up=k=>meta.up[k]||0;
+const FAZ={tartaruga:"atrai os inimigos para ela",garca:"atira penas",mico:"busca gemas",curandeiro:"cura você e o bando",lontra:"morde quem chega perto",coruja:"ataca de longe e mostra itens"};
+let banner=["",""],bT=0;const anuncia=(a,b="")=>{banner=[a,b];bT=3.5};
+
+/* heróis */
+const HEROIS={capivara:["Capivara","Equilibrada, jato d’água",null,"jato",100,1],lontra:["Lontra","Veloz, abelhas, 500 abates no total","abates","abelhas",80,1.25],tartaruga:["Tartaruga","Tanque, lama, vença um chefão","chefe","lama",180,.82],coruja:["Coruja","Voa sobre obstáculos, raios, sobreviva 5 min","cinco","raio",90,1.08]};
+const CAPI=capi.map(c=>{const d=document.createElement("canvas");d.width=d.height=160;d.getContext("2d").drawImage(c,0,0);return d});
+let heroi=localStorage.getItem("capivara_heroi")||"capivara";
+function veste(){const s=heroi=="capivara"?CAPI:ART[heroi];capi.forEach((c,i)=>{const x=c.getContext("2d");x.save();x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="source-over";x.clearRect(0,0,160,160);x.drawImage(s[i],0,0);x.restore()});const h=$("heroi").getContext("2d");h.clearRect(0,0,200,160);h.drawImage(capi[0],0,-15,200,200)}
+const _patas=patas;patas=function(p,a){if(heroi!="coruja")return _patas(p,a);for(const s of[-1,1])elipse(g,P.x+s*24,P.y-Math.sin(performance.now()/90)*9,17,6,"#7a5230",s*.3)};
+const loja=document.createElement("div");$("jogar").before(loja);
+const LOJA={vida:"Vida +10",dano:"Dano +5%",vel:"Velocidade +3%",sorte:"Sorte e moedas",vaga:"Vaga de aliado"};
+function menu(){loja.innerHTML="<p>Escolha seu herói</p>";
+ const botao=(txt,on,off,fn)=>{const b=document.createElement("button");b.className="carta";b.style.cssText=`flex:none;margin:4px;width:150px;opacity:${off?.45:1};border-color:${on?"#7dff8a":"#ffcf4a"}`;b.innerHTML=txt;b.onclick=()=>{if(!off){fn();salva();menu()}};loja.appendChild(b)};
+ for(const k in HEROIS){const h=HEROIS[k],trava=h[2]&&!meta.c[h[2]];botao(`<b>${trava?"🔒 ":""}${h[0]}</b>${h[1]}`,k==heroi,trava,()=>{heroi=k;localStorage.setItem("capivara_heroi",k);veste()})}
+ const p=document.createElement("p");p.innerHTML=`Lojinha: 🪙 <b>${meta.m}</b> moedas de lagoa`;loja.appendChild(p);
+ for(const k in LOJA){const n=up(k),max=k=="vaga"?2:5,c=(k=="vaga"?150:30)*(n+1);botao(`<b>${LOJA[k]}</b>${n}/${max}${n<max?" por 🪙"+c:""}`,n>=max,n>=max||meta.m<c,()=>{meta.m-=c;meta.up[k]=n+1})}}
+
+/* biomas: cor, escuridão, partícula, melodia, tipos favoritos */
+const BIO=[["Lagoa de dia",[88,176,92],0,"#fff6a0",[523,0,659,784,0,659,587,0,440,0,523,659,0,587,523,0],[0,1]],
+["Pântano ao entardecer",[128,112,62],.35,"#c9a46a",[392,0,466,0,523,466,392,0,349,0,392,466,0,349,311,0],[0,3]],
+["Rio à noite",[30,66,100],1,"#e8ff6a",[440,523,0,659,0,523,494,0,392,0,440,523,0,494,440,0],[1,2]],
+["Cachoeira de madrugada",[92,108,150],.55,"#e4f6ff",[659,0,784,880,988,0,880,784,0,659,740,0,587,0,659,0],[2,3]]];
+const CHEFE_MEL=[220,233,220,294,220,233,330,311,220,233,220,349,330,294,233,208];
+const bio=()=>((P?T:0)/300|0)%4;
+noite=()=>BIO[bio()][2];
+function obstaculos(fn){const t=320,i0=Math.round(P.x/t),j0=Math.round(P.y/t);for(let i=i0-3;i<=i0+3;i++)for(let j=j0-3;j<=j0+3;j++)if(hash(i+9,j+4)<.3&&(i||j))fn(i*t+hash(i,j)*120-60,j*t+hash(j,i)*120-60,28)}
+const _cen=cenario;cenario=function(cx,cy){_cen(cx,cy);if(!P)return;g.save();g.translate(-cx,-cy);const b=bio();
+ obstaculos((x,y,r)=>{elipse(g,x+18,y+16,r*1.3,r*.5,"#0004");
+  if(b==1){elipse(g,x,y,r*1.5,r*.6,"#5a3a20",.3);elipse(g,x+r,y+r*.3,r*.4,r*.5,"#c99a62")}
+  else if(b==3){elipse(g,x,y,r,r*1.1,"#6c7690");elipse(g,x-8,y-10,r*.5,r*.4,"#eaf6ff")}
+  else{elipse(g,x,y,r,r*.8,b==2?"#3d5266":"#7d8b8c");elipse(g,x-8,y-8,r*.5,r*.3,b==2?"#66809a":"#b4c3c0")}});
+ g.restore()};
+
+/* eventos, moedas, vendedor, combos */
+let moedas=[],ev="",evT=0,prxEv,tucano=null,bioAtual=0,chefes=0,lend={},esp=0;
+const LEND=[["jato","raio","Tempestade da Lagoa"],["folhas","tornado","Vendaval da Mata"],["lama","melancia","Erupção do Brejo"],["abelhas","folhas","Jardim Furioso"]];
+function negocia(){estado="nivel";joy=null;const box=$("cartas");box.textContent="";$("nivel").querySelector("h2").textContent=`Tucano ambulante (🪙 ${meta.m})`;
+ const sai=()=>{$("nivel").classList.remove("on");$("nivel").querySelector("h2").textContent="Subiu de nível!";estado="jogo"};
+ const carta=(t,fn)=>{const b=document.createElement("button");b.className="carta";b.innerHTML=t;b.onclick=fn;box.appendChild(b)};
+ for(const[k,c]of[["bomba",15],["relogio",10],["ima",8]])carta(`<i>${ui(k)}</i><b>${{bomba:"Melancia dourada",relogio:"Relógio do brejo",ima:"Ímã gigante"}[k]}</b>🪙 ${c}`,()=>{if(meta.m<c)return;meta.m-=c;sai();coleta(k)});
+ carta("<b>Agora não</b>",sai);$("nivel").classList.add("on")}
+const _f3=fere;fere=function(e,d,kx,ky,f){if(e.dead)return;_f3(e,d*(1+.05*up("dano")),kx,ky,f);
+ if(e.dead&&(e.ouro||e.boss||Math.random()<.025+.008*up("sorte")))for(let i=e.boss?20:e.ouro?2:1;i>0;i--)moedas.push({x:e.x+rnd(-30,30),y:e.y+rnd(-30,30)})};
+
+/* chefões alternados */
+bichos[4]=ART.garca;bichos[5]=sprite(c=>{elipse(c,0,0,18,13,"#5e8c2a");elipse(c,12,3,11,8,"#7aab38");olho(c,6,-6);olho(c,15,-5);c.fillStyle="#e8384f";c.fillRect(23,4,12,2)});contorno(bichos[5][0]);
+const _nas=nasce;nasce=function(tipo,classe){const b=bio();if(!classe&&tipo!=undefined&&Math.random()<.4&&T>60)tipo=BIO[b][5][Math.random()*2|0];
+ const n=ini.a.length;_nas(tipo,classe);const e=ini.a[n];if(!e)return;e.bio=b;
+ if(classe==2){const k=chefes++%3;e.kind=k;e.nome=["Jacaré Gigante","Sucuri Gigante","Garça Real"][k];if(k){e.tipo=k==1?5:4;e.rabo=[]}}
+ else{if(b==1)e.hp*=1.2;if(b==2)e.spd*=1.12;if(b==3){e.hp*=1.15;e.dano*=1.15}if(ev=="ouro"&&!classe){e.ouro=1;e.hp*=1.5}}};
+const _ia2=ia;ia=function(e,dx,dy,d,dt){if(ev=="eclipse"&&!e.kind){const r=_ia2(e,dx,dy,d,dt);r[2]*=1.25;return r}
+ if(!e.kind)return _ia2(e,dx,dy,d,dt);
+ const fase=e.hp<e.max/3?3:e.hp<e.max*.66?2:1;if(fase!=e.fase){e.fase=fase;if(fase>1){anuncia(e.nome+": fase "+fase);tremor=14}}
+ e.atq=(e.atq??3)-dt;if(e.atq<=0){e.atq=5-fase*.8;
+  if(e.kind==1){const vao=Math.random()*12|0;for(let i=0;i<12;i++)if((i-vao+12)%12>2-(fase>2))perigos.push({x:P.x+Math.cos(i*TAU/12)*150,y:P.y+Math.sin(i*TAU/12)*150,t:1.1,R:40,d:16})}
+  else for(let i=0;i<fase*3;i++)perigos.push({x:P.x+P.ux*P.s*.5*(i%3)+(i?rnd(-150,150):0),y:P.y+(i?rnd(-150,150):0),t:1.1,R:45,d:14})}
+ if(e.kind==1){e.rabo.unshift([e.x,e.y]);e.rabo.length=Math.min(90,e.rabo.length);const z=d<260?1.3:.5;return[dx*(1-z*.5)-dy*z,dy*(1-z*.5)+dx*z,e.spd*1.8]}
+ const s=d>300?1:d<220?-1:0;return[dx*s-dy*.4,dy*s+dx*.4,e.spd*1.4]};
+
+const _at3=atualiza;atualiza=function(dt){
+ _at3(dt);if(estado!="jogo")return;bT-=dt;
+ const b=bio();if(b!=bioAtual){bioAtual=b;anuncia(BIO[b][0],"O cenário mudou");branco=.5}
+ const alvo=BIO[b][1];for(const c of CEUS)for(let i=0;i<3;i++)c[i]+=(alvo[i]-c[i])*Math.min(1,dt);
+ const boss=ini.a.some(e=>e.boss),m=boss?CHEFE_MEL:BIO[b][4];for(let i=0;i<16;i++)MEL[i]=m[i];
+ const bonus=(HEROIS[heroi][5]*(1+.03*up("vel"))-1)*P.s*dt;P.x+=P.ux*bonus;P.y+=P.uy*bonus;
+ if(heroi!="coruja")obstaculos((x,y,r)=>{const dx=P.x-x,dy=P.y-y,d=Math.hypot(dx,dy)||1;if(d<r+12){P.x=x+dx/d*(r+12);P.y=y+dy/d*(r+12)}});
+ if(recruta){const x=P.x-recruta.x,y=P.y-recruta.y,d=Math.hypot(x,y)||1;recruta.esp-=dt;const v=recruta.esp<0?70:d>160?190:0;recruta.x+=x/d*v*dt;recruta.y+=y/d*v*dt}
+ prxEv-=dt;evT-=dt;if(evT<=0)ev="";
+ if(prxEv<=0){prxEv=75;const i=esp++%4;ev=["chuva","ouro","tucano","eclipse"][i];evT=18;anuncia(["Chuva de gemas!","Invasão dourada!","O tucano chegou!","Eclipse!"][i],["Colete tudo","Inimigos dourados soltam moedas","Encoste nele para negociar","Inimigos rápidos, XP maior"][i]);if(i==2)tucano={x:P.x+110,y:P.y-60,t:30}}
+ if(ev=="chuva"&&Math.random()<dt*5)gemas.novo({x:P.x+rnd(-200,200),y:P.y+rnd(-300,300),valor:1,voa:0});
+ if(ev=="eclipse")for(const q of gemas.a)if(!q.ec){q.ec=1;q.valor*=1.5}
+ if(tucano){tucano.t-=dt;if(Math.hypot(tucano.x-P.x,tucano.y-P.y)<36){tucano=null;negocia()}else if(tucano.t<0)tucano=null}
+ moedas=moedas.filter(c=>{const x=P.x-c.x,y=P.y-c.y,d=Math.hypot(x,y)||1;if(d<100){c.x+=x/d*260*dt;c.y+=y/d*260*dt}if(d<20){meta.m++;som("gema");return false}return true});
+ for(const[a,c,nome]of LEND)if(lv(a)>=5&&lv(c)>=5){const L=lend[nome]||(lend[nome]={t:0});if(!L.ok){L.ok=1;anuncia("ARMA LENDÁRIA",nome);branco=.8;tremor=16}
+  L.t-=dt;if(L.t<=0){L.t=2.5;if(a=="jato")ini.a.slice(0,10).forEach(e=>{fx.novo({tipo:"raio",eco:1,x:e.x,y:e.y,t:.25,dur:.25});fere(e,90)});else fx.novo({tipo:"onda",eco:1,x:P.x,y:P.y,t:.6,dur:.6,R:300,id:++uid,dano:60})}}};
+
+const _ex2=extras;extras=function(){const t=performance.now()/1000,p=1+Math.sin(t*6)*.15;
+ g.save();g.globalAlpha=.18;g.translate(P.x,P.y+44);g.scale(P.face,-.7);g.drawImage(capi[0],-40,-40,80,80);g.restore();
+ for(const e of ini.a){if(e.ouro)elipse(g,e.x,e.y,e.r+5,e.r+5,"#ffd13d66");
+  if(e.kind==1){for(let i=e.rabo.length-1;i>4;i-=6){const[x,y]=e.rabo[i],r=34-i*.22;elipse(g,x,y,r,r,"#24140c");elipse(g,x,y,r-3,r-3,i%12?"#5e8c2a":"#b4c94a")}}}
+ _ex2();
+ for(const c of moedas){elipse(g,c.x,c.y,8,9,"#a86f00");elipse(g,c.x,c.y,6,7,"#ffd13d")}
+ if(tucano){const{x,y}=tucano;elipse(g,x,y,30*p,30*p,"#ffd13d44");elipse(g,x,y,15,19,"#1b1b22");elipse(g,x+4,y+3,8,11,"#fff");elipse(g,x+22,y-10,18,7,"#ff8c1a",.2);elipse(g,x+6,y-11,3,3,"#fff");g.fillStyle="#fff";g.font="bold 14px Trebuchet MS";g.textAlign="center";g.fillText("Vendedor",x,y+36)}
+ if(recruta){const{x,y,k}=recruta;elipse(g,x,y,58*p,58*p,"#ff8fb144");elipse(g,x,y,42,42,"#fff6a066");g.strokeStyle="#fff";g.lineWidth=5;g.setLineDash([14,9]);g.lineDashOffset=-t*40;g.beginPath();g.arc(x,y,48*p,0,TAU);g.stroke();g.setLineDash([]);
+  img(ART[k],x,y-Math.abs(Math.sin(t*5))*6,1.7,P.x<x?-1:1,false);g.drawImage(IC.coracao,x-18*p,y-86,36*p,36*p);
+  g.textAlign="center";g.font="bold 17px Trebuchet MS";g.lineWidth=4;g.strokeStyle="#24140c";g.strokeText("Encoste para recrutar!",x,y+70);g.fillStyle="#fff";g.fillText("Encoste para recrutar!",x,y+70);
+  const dx=x-P.x,dy=y-P.y,d=Math.hypot(dx,dy)||1,a=Math.atan2(dy,dx),R=Math.min(d/2,(Math.min(W,H)/S/2)-40);
+  g.save();g.translate(P.x+dx/d*R,P.y+dy/d*R);g.rotate(a);g.fillStyle="#ff4f8b";g.strokeStyle="#fff";g.lineWidth=3;g.beginPath();g.moveTo(18*p,0);g.lineTo(-10,-14);g.lineTo(-10,14);g.closePath();g.fill();g.stroke();g.restore()}};
+const _ceu=ceu;ceu=function(){_ceu();if(!P)return;const t=performance.now()/1000,b=bio();
+ if(ev=="eclipse"){g.fillStyle="rgba(20,0,30,.45)";g.fillRect(0,0,W,H)}
+ g.globalAlpha=.6;for(let i=0;i<18;i++){const v=b==3?120:b==1?-25:12;elipse(g,(hash(i,8)*W+Math.sin(t+i)*30),((hash(i,9)*H+t*v)%H+H)%H,2,b==3?8:3,BIO[b][3])}g.globalAlpha=1};
+const _hud2=hud;hud=function(){_hud2();const s=$("safe").offsetHeight;g.textAlign="center";g.fillStyle="#fff6dc";g.font="bold 14px Trebuchet MS";g.fillText("🪙 "+meta.m,W-40,s+66);
+ g.textAlign="left";g.fillText("Aliados "+al.length+"/"+vagas(),12,s+106);g.textAlign="center";
+ if(bT>0){g.fillStyle="#24140cdd";g.fillRect(0,H*.66,W,66);g.fillStyle="#ffcf4a";g.font="bold 21px Trebuchet MS";g.fillText(banner[0],W/2,H*.66+28,W-16);g.fillStyle="#fff";g.font="15px Trebuchet MS";g.fillText(banner[1],W/2,H*.66+52,W-16)}
+ const f=prxChefe-T;if(f>0&&f<=5){g.fillStyle="#ff5a5f";g.font=`bold ${50+(f%1)*50}px Trebuchet MS`;g.fillText(Math.ceil(f),W/2,H*.4);g.font="bold 20px Trebuchet MS";g.fillText("Um chefão se aproxima!",W/2,H*.4+40)}};
+let zoom=1;const _des=desenha;desenha=function(){const s=S;zoom+=((P&&estado!="menu"?1-Math.min(.2,ini.a.length/1200):1)-zoom)*.03;S=s*zoom;_des();S=s};
+const _co3=comeca;comeca=function(){_co3();const h=HEROIS[heroi];P.lv={[h[3]]:1};P.hp=P.max=h[4]+10*up("vida");moedas=[];ev="";evT=esp=chefes=bioAtual=0;prxEv=75;tucano=null;lend={};prxAl=4;CEUS.forEach(c=>c.splice(0,3,...BIO[0][1]));anuncia("Lagoa de dia","Um amigo vai aparecer já já")};
+const _fim3=fim;fim=function(){_fim3();if(estado=="fim"){salva();menu()}};
+const volta=document.createElement("button");volta.className="btn";volta.textContent="Heróis e lojinha";volta.onclick=()=>{$("fim").classList.remove("on");$("inicio").classList.add("on");estado="menu";menu()};$("denovo").after(volta);
+const css=document.createElement("style");css.textContent="#cartas .carta{animation:vira .4s ease-out backwards}#cartas .carta:nth-child(2){animation-delay:.08s}#cartas .carta:nth-child(3){animation-delay:.16s}@keyframes vira{from{transform:translateY(40px) rotateY(80deg);opacity:0}}";document.head.appendChild(css);
+veste();menu();
 </script>
 </body>
 </html>
