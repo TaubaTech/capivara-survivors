@@ -8,6 +8,7 @@
 *{margin:0;padding:0;box-sizing:border-box;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:#123b36;font-family:"Trebuchet MS",ui-rounded,system-ui,sans-serif;color:#fff6dc;touch-action:none}
 canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
+#c{touch-action:none;-webkit-touch-callout:none;overscroll-behavior:none}
 #safe{position:fixed;top:0;height:env(safe-area-inset-top,0px)}
 .tela{position:fixed;inset:0;display:none;overflow:auto;background:#0b2a2acc;padding:56px 16px 24px;text-align:center;touch-action:pan-y}
 .tela.on{display:flex}
@@ -117,7 +118,7 @@ const lv=k=>P.lv[k]||0;
 
 function comeca(){
  audio();[ini,tiros,gemas,parts,nums,fx].forEach(p=>p.zera());
- P={x:0,y:0,hp:100,max:100,xp:0,prox:6,nivel:1,lv:{jato:1},cd:{},inv:0,face:1,passo:0,ang:0};
+ P={x:0,y:0,hp:100,max:100,xp:0,prox:6,nivel:1,lv:{jato:1},cd:{},inv:0,face:1,passo:0,ang:0,s:0,ux:1,uy:0,vira:1,incl:0};cam.x=cam.y=0;
  T=abates=tremor=surgir=0;prxElite=120;prxChefe=300;joy=null;
  document.querySelectorAll(".tela").forEach(e=>e.classList.remove("on"));
  $("som").style.display="none";estado="jogo";
@@ -125,21 +126,57 @@ function comeca(){
 $("jogar").onclick=$("denovo").onclick=comeca;
 
 /* ---------- CONTROLES ---------- */
-let joy=null;const teclas={};
-cv.addEventListener("pointerdown",e=>{audio();if(estado=="jogo"&&!joy)joy={id:e.pointerId,x:e.clientX,y:e.clientY,dx:0,dy:0}});
+let joy=null;const teclas={},cam={x:0,y:0};
+const RAIO=55,MORTA=6,VEL=160,ACEL=16,FREIO=20; // raio e zona morta em px; VEL em unidades/s
+cv.addEventListener("pointerdown",e=>{
+ e.preventDefault();audio();
+ if(estado!="jogo"||joy||e.button>0)return; // outros dedos são ignorados
+ joy={id:e.pointerId,x:e.clientX,y:e.clientY,kx:0,ky:0,dx:0,dy:0};
+ try{cv.setPointerCapture(e.pointerId)}catch(_){}
+});
 addEventListener("pointermove",e=>{
- if(!joy||e.pointerId!=joy.id)return;let x=e.clientX-joy.x,y=e.clientY-joy.y;const d=Math.hypot(x,y);
- if(d>55){joy.x+=x*(1-55/d);joy.y+=y*(1-55/d);x*=55/d;y*=55/d}
- joy.dx=x/55;joy.dy=y/55;
+ if(!joy||e.pointerId!=joy.id)return;
+ let x=e.clientX-joy.x,y=e.clientY-joy.y,d=Math.hypot(x,y);
+ if(d>RAIO){const sobra=1-RAIO/d;joy.x+=x*sobra;joy.y+=y*sobra;x-=x*sobra;y-=y*sobra;d=RAIO} // a base segue o dedo
+ joy.kx=x/RAIO;joy.ky=y/RAIO; // posição do botão
+ const f=d>MORTA?(d-MORTA)/(RAIO-MORTA)/d:0; // força proporcional, de 0 a 1
+ joy.dx=x*f;joy.dy=y*f;
 });
 const solta=e=>{if(joy&&e.pointerId==joy.id)joy=null};
-addEventListener("pointerup",solta);addEventListener("pointercancel",solta);
+["pointerup","pointercancel","lostpointercapture"].forEach(t=>addEventListener(t,solta));
+cv.addEventListener("touchmove",e=>e.preventDefault(),{passive:false});
+addEventListener("contextmenu",e=>e.preventDefault());
 addEventListener("keydown",e=>{
+ if(estado=="jogo"&&/^(Arrow|Space)/.test(e.code))e.preventDefault();
  teclas[e.code]=1;if(e.code=="KeyM")alternaSom();
  if(estado=="nivel"&&/^Digit[123]$/.test(e.code))$("cartas").children[e.code[5]-1]?.click();
 });
 addEventListener("keyup",e=>teclas[e.code]=0);
-addEventListener("blur",()=>{for(const k in teclas)teclas[k]=0;joy=null});
+const zeraControles=()=>{for(const k in teclas)teclas[k]=0;joy=null};
+addEventListener("blur",zeraControles);addEventListener("orientationchange",zeraControles);
+document.addEventListener("visibilitychange",zeraControles);
+
+/* ---------- MOVIMENTO E CÂMERA ---------- */
+const suave=(taxa,dt)=>1-Math.exp(-taxa*dt);
+function move(dt){
+ let mx=(teclas.KeyD||teclas.ArrowRight||0)-(teclas.KeyA||teclas.ArrowLeft||0),my=(teclas.KeyS||teclas.ArrowDown||0)-(teclas.KeyW||teclas.ArrowUp||0);
+ if(joy&&(joy.dx||joy.dy)){mx=joy.dx;my=joy.dy}
+ const m=Math.hypot(mx,my),vmax=VEL*(1+.1*lv("vel")),alvo=Math.min(1,m)*vmax;
+ if(m){
+  const ux=mx/m,uy=my/m,dot=ux*P.ux+uy*P.uy;
+  if(dot<0)P.s*=1+dot; // meia-volta: perde o embalo, sem escorregar
+  P.ux=ux;P.uy=uy; // direção é sempre a do controle
+ }
+ P.s+=(alvo-P.s)*suave(alvo>P.s?ACEL:FREIO,dt);
+ if(!m&&P.s<4)P.s=0;
+ P.x+=P.ux*P.s*dt;P.y+=P.uy*P.s*dt;
+ // virada e inclinação da capivara
+ if(m&&Math.abs(P.ux)>.2)P.face=P.ux<0?-1:1;
+ P.vira+=clamp(P.face-P.vira,-14*dt,14*dt);
+ P.incl+=(P.uy*.2*P.s/vmax-P.incl)*suave(14,dt);
+ if(P.s)P.passo+=dt*16*P.s/VEL;else P.passo=0;
+ cam.x+=(P.x-cam.x)*suave(18,dt);cam.y+=(P.y-cam.y)*suave(18,dt);
+}
 
 /* ---------- COMBATE ---------- */
 function particulas(x,y,cor,n,f=120){for(let i=0;i<n;i++){const a=rnd(0,TAU),v=rnd(f*.3,f);parts.novo({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,t:rnd(.25,.6),r:rnd(2,5),cor})}}
@@ -194,10 +231,7 @@ function nasce(tipo,classe){
 /* ---------- ATUALIZAÇÃO ---------- */
 function atualiza(dt){
  T+=dt;
- let mx=(teclas.KeyD||teclas.ArrowRight||0)-(teclas.KeyA||teclas.ArrowLeft||0),my=(teclas.KeyS||teclas.ArrowDown||0)-(teclas.KeyW||teclas.ArrowUp||0);
- if(joy){mx=joy.dx;my=joy.dy}
- const m=Math.max(1,Math.hypot(mx,my)),vel=135*(1+.1*lv("vel"));
- P.x+=mx/m*vel*dt;P.y+=my/m*vel*dt;if(mx)P.face=mx<0?-1:1;if(mx||my)P.passo+=dt*12;
+ move(dt);
  P.inv-=dt;P.hp=Math.min(P.max,P.hp+.6*lv("regen")*dt);
  surgir-=dt;
  if(surgir<=0){surgir=Math.max(.16,1-T/400);const n=1+Math.floor(T/45);
@@ -283,7 +317,7 @@ function img(s,x,y,esc,face,branco,rot=0,sy=1){
  g.save();g.translate(x,y);g.rotate(rot);g.scale(face*esc,esc*sy);g.drawImage(s[branco?1:0],-40,-40,80,80);g.restore();
 }
 function desenha(){
- const cx=P?P.x:performance.now()/60,cy=P?P.y:0;
+ const cx=P?cam.x:performance.now()/60,cy=P?cam.y:0;
  g.setTransform(DPR,0,0,DPR,0,0);
  const f=(T||0)/90%4,i=f|0,k=clamp((f-i-.5)*2,0,1),cor=CEUS[i].map((v,n)=>v+(CEUS[(i+1)%4][n]-v)*k|0);
  g.fillStyle=`rgb(${cor})`;g.fillRect(0,0,W,H);
@@ -295,7 +329,7 @@ function desenha(){
   else if(h>.95){elipse(g,x,y,16,11,"#1f7a45aa");elipse(g,x+4,y-2,4,3,"#ffd0df")}
  });
  if(P){
-  g.translate(-P.x,-P.y);
+  g.translate(-cx,-cy);
   const mx=W/S/2+90,my=H/S/2+90,ve=o=>Math.abs(o.x-P.x)<mx&&Math.abs(o.y-P.y)<my;
   for(const q of gemas.a)if(ve(q)){const r=q.valor>9?10:q.valor>1?7:5;g.fillStyle=q.valor>9?"#ffd13d":q.valor>1?"#d68bff":"#59f5d6";g.strokeStyle="#fff";g.lineWidth=1.5;g.beginPath();g.moveTo(q.x,q.y-r*1.4);g.lineTo(q.x+r,q.y);g.lineTo(q.x,q.y+r*1.4);g.lineTo(q.x-r,q.y);g.closePath();g.fill();g.stroke()}
   for(const e of ini.a)if(ve(e)){
@@ -304,7 +338,8 @@ function desenha(){
    img(bichos[e.tipo],e.x,e.y-(e.tipo==1?8:0),e.esc,e.face,e.flash>0,0,e.tipo==1?.8+Math.sin(e.t*14)*.25:1+Math.sin(e.t*8)*.05);
   }
   elipse(g,P.x,P.y+18,22,7,"#0005");
-  if(P.inv<=0||(P.inv*15|0)%2)img(capi,P.x,P.y+Math.sin(P.passo)*2,1,P.face,flashDano>.15,Math.sin(P.passo)*.05);
+  const anda=Math.min(1,P.s/VEL),pulo=Math.abs(Math.sin(P.passo)),lado=(P.vira<0?-1:1)*Math.max(.15,Math.abs(P.vira));
+  if(P.inv<=0||(P.inv*15|0)%2)img(capi,P.x,P.y-pulo*5*anda,1,lado,flashDano>.15,P.incl*P.vira+Math.sin(P.passo)*.07*anda,1+(pulo-.5)*.08*anda);
   if(lv("folhas")){const n=1+Math.ceil(lv("folhas")/2)+lv("proj"),R=62+6*lv("folhas");
    for(let j=0;j<n;j++){const a=P.ang+j*TAU/n,x=P.x+Math.cos(a)*R,y=P.y+Math.sin(a)*R;elipse(g,x,y,14,7,"#b8f23f",a*3);elipse(g,x,y,11,1.2,"#38761d",a*3)}}
   for(const b of tiros.a){
@@ -335,7 +370,7 @@ function desenha(){
  const chefe=ini.a.find(e=>e.boss);
  if(chefe){g.textAlign="center";g.fillText("Jacaré Gigante",W/2,s+68);barra(s+76,16,chefe.hp/chefe.max,"#ff5a5f")}
  g.shadowBlur=0;
- if(joy){g.lineWidth=3;g.strokeStyle="#fff7";g.beginPath();g.arc(joy.x,joy.y,55,0,TAU);g.stroke();elipse(g,joy.x+joy.dx*55,joy.y+joy.dy*55,23,23,"#fff8")}
+ if(joy){g.lineWidth=3;g.strokeStyle="#fff7";g.beginPath();g.arc(joy.x,joy.y,55,0,TAU);g.stroke();elipse(g,joy.x+joy.kx*55,joy.y+joy.ky*55,23,23,"#fff8")}
 }
 let antes=performance.now();
 function loop(agora){
