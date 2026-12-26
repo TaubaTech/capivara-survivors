@@ -761,5 +761,270 @@ menu=function(){inicioTx();loja.textContent="";
  for(const k in LOJA){const n=up(k),max=k=="vaga"?2:5,c=(k=="vaga"?150:30)*(n+1);botao(lj,`<b>${LOJA[k]}</b><span>Nível ${n}/${max}</span><span>${n<max?"🪙 "+c:"Completo"}</span>`,n>=max,n<max&&meta.m<c,()=>{if(n<max){meta.m-=c;meta.up[k]=n+1}})}};
 menu();
 </script>
+<!-- ===== JUICE: feedback visual de combate (Claude externo, maratona 2026-12-25) ===== -->
+<script>
+"use strict";
+(() => {
+if (window.jJuiceOn) return; window.jJuiceOn = true;
+
+const J_TREMOR = 6, J_COMBO_MIN = 10, J_MARCOS = [25, 50, 100, 200];
+const jAneis = [], jBits = [], jOndas = [];
+const jNomes = {25:"Sequência!", 50:"Capivara em chamas!", 100:"IMPARÁVEL!", 200:"LENDA DO BREJO!"};
+const jFeitos = {};
+let jCombo = 0, jHp = 0, jPx = 0, jPy = 0, jAnd = 0, jTOnda = 0, jTResp = 0;
+let jSafe = 0, jTSafe = -1e9, jVin = null, jVinW = 0, jVinH = 0;
+
+const jAgora = () => performance.now();
+const jTem = () => typeof P !== "undefined" && !!P;
+const jLotado = () => q < 0.5 || ini.a.length > 180;
+const jPerto = (x, y) => Math.abs(x - P.x) < W / S && Math.abs(y - P.y) < H / S;
+
+function jPoe(a, o, max) { if (a.length >= max) a.shift(); a.push(o); }
+function jLimpa(a, t) {
+  let n = 0;
+  for (let i = 0; i < a.length; i++) if (t - a[i].t0 < a[i].d) a[n++] = a[i];
+  a.length = n;
+}
+function jAnel(x, y, r0, r1, cor, d, faiscas) {
+  jPoe(jAneis, {x, y, r0, r1, cor, d, f: faiscas || 0, t0: jAgora()}, 40);
+}
+// tipo: 0 bolha, 1 estrela, 2 alma, 3 confete, 4 folha, 5 gota
+function jBit(tipo, x, y, vx, vy, gr, r, cor, d) {
+  jPoe(jBits, {tipo, x, y, vx, vy, gr, r, cor, d, t0: jAgora()}, 140);
+}
+function jChuva(tipo, x, y, n, forca, cores, d) {
+  n = Math.ceil(n * clamp(q, 0.25, 1));
+  for (let i = 0; i < n; i++)
+    jBit(tipo, x, y, rnd(-forca, forca), rnd(-forca * 1.6, -forca * 0.3), forca * 3,
+      rnd(2.5, 4.5), cores[i % cores.length], d);
+}
+
+/* ---------- golpes, mortes e sequências ---------- */
+const _jFere = fere;
+fere = function (e, d, kx, ky, f) {
+  if (!e || e.dead) return _jFere.apply(this, arguments);
+  const x = e.x, y = e.y, r = e.r || 12, grande = !!(e.elite || e.boss);
+  const ret = _jFere.apply(this, arguments);
+  const t = jAgora(), lotado = jLotado();
+
+  if (e.dead) {
+    jAnel(x, y, r * 0.5, r * (grande ? 4 : 2.2), grande ? "#ffd34d" : "#e8fbff", grande ? 650 : 320, grande ? 12 : 0);
+    if (grande) {
+      jAnel(x, y, r * 0.2, r * 2.8, "#fff3b0", 450);
+      jChuva(3, x, y, 26, 110, ["#ffd34d", "#ffb300", "#fff3b0"], 1100);
+      tremor = Math.max(tremor, J_TREMOR);
+    }
+    if (!lotado || grande) {
+      jBit(2, x, y, 0, -48, 0, clamp(r * 0.5, 6, 16), "#f4fdff", 800);
+      for (let i = 0; i < (q < 0.5 ? 0 : 3); i++)
+        jBit(i % 2, x + rnd(-r, r), y + rnd(-r, r) * 0.5, rnd(-12, 12), rnd(-55, -25), 0,
+          rnd(2, 4), i % 2 ? "#ffe680" : "#bdefff", 700);
+    }
+  } else if ((!lotado || grande) && !(t - e.jT < 100)) {
+    e.jT = t;
+    if (critico) jAnel(x, y, r * 0.4, r * 2.4, "#ffd34d", 300, 8);
+    else jAnel(x, y, r * 0.3, r * 1.4, "#ffffff", 180, 4);
+  }
+
+  if (combo < jCombo) for (const m of J_MARCOS) jFeitos[m] = false;
+  jCombo = combo;
+  for (const m of J_MARCOS) if (combo >= m && !jFeitos[m]) {
+    jFeitos[m] = true;
+    anuncia(jNomes[m], "Combo " + m);
+    tom(523, 659, 0.12, "triangle", 0.06, 0);
+    tom(659, 784, 0.12, "triangle", 0.06, 0.09);
+    tom(784, 1175, 0.22, "triangle", 0.07, 0.18);
+  }
+  return ret;
+};
+
+/* ---------- partida, nível, passos e dano ---------- */
+const _jComeca = comeca;
+comeca = function () {
+  const ret = _jComeca.apply(this, arguments);
+  jAneis.length = jBits.length = jOndas.length = 0;
+  for (const m of J_MARCOS) jFeitos[m] = false;
+  jCombo = 0; jAnd = 0;
+  if (jTem()) { jHp = P.hp; jPx = P.x; jPy = P.y; }
+  return ret;
+};
+
+const _jSobe = sobe;
+sobe = function () {
+  const ret = _jSobe.apply(this, arguments);
+  if (jTem()) {
+    jAnel(P.x, P.y, 10, 90, "#ffd34d", 900, 10);
+    jAnel(P.x, P.y, 4, 60, "#fff3b0", 650);
+    jChuva(4, P.x, P.y - 10, 18, 85, ["#7ccf4a", "#4fa83d", "#ffd34d"], 1300);
+  }
+  return ret;
+};
+
+const _jAtualiza = atualiza;
+atualiza = function (dt) {
+  const ret = _jAtualiza.apply(this, arguments);
+  if (!jTem()) return ret;
+  const t = jAgora();
+  if (comboT <= 0) { jCombo = 0; for (const m of J_MARCOS) jFeitos[m] = false; }
+
+  const dist = Math.hypot(P.x - jPx, P.y - jPy);
+  jPx = P.x; jPy = P.y;
+  if (dt > 0 && dist < 100 && dist / dt > 40) {
+    jAnd += dist;
+    if (jAnd > 22 && t - jTOnda > 130) {
+      jAnd = 0; jTOnda = t;
+      jPoe(jOndas, {x: P.x, y: P.y + 14, d: 600, t0: t}, 16);
+    }
+  }
+  if (P.hp > jHp) jHp = P.hp;
+  else if (jHp - P.hp >= 1 && t - jTResp > 250) {
+    jHp = P.hp; jTResp = t;
+    jChuva(5, P.x, P.y, 10, 80, ["#8fdcff", "#d8f6ff", "#ff7a6b"], 500);
+    jAnel(P.x, P.y + 12, 6, 34, "#8fdcff", 350);
+  }
+  return ret;
+};
+
+const _jEfeitos = efeitos;
+efeitos = function (dt) {
+  const ret = _jEfeitos.apply(this, arguments);
+  const t = jAgora();
+  jLimpa(jAneis, t); jLimpa(jBits, t); jLimpa(jOndas, t);
+  return ret;
+};
+
+/* ---------- desenho no mundo ---------- */
+function jBrilho(o, i, t, r, cor) {
+  const p = 1 + Math.sin(t * 0.006 + i) * 0.18;
+  g.globalAlpha = 0.16; elipse(g, o.x, o.y, r * p, r * p, cor);
+  g.globalAlpha = 0.24; elipse(g, o.x, o.y, r * 0.6 * p, r * 0.6 * p, cor);
+  if ((t * 0.0007 + i * 0.37) % 1 < 0.1) {
+    g.globalAlpha = 0.9; g.fillStyle = "#fff";
+    g.fillRect(o.x + 2, o.y - 9, 1.5, 7); g.fillRect(o.x - 0.75, o.y - 6.25, 7, 1.5);
+  }
+}
+
+function jFundo(t) {
+  const max = Math.round(90 * clamp(q, 0.25, 1));
+  let n = 0;
+  for (let i = 0; i < gemas.a.length; i++) {
+    const m = gemas.a[i];
+    if (!jPerto(m.x, m.y)) continue;
+    if (m.voa > 0) {
+      const dx = m.x - P.x, dy = m.y - P.y, l = Math.hypot(dx, dy) || 1;
+      g.globalAlpha = 0.45; g.strokeStyle = "#bdf6ff"; g.lineWidth = 3;
+      g.beginPath(); g.moveTo(m.x, m.y); g.lineTo(m.x + dx / l * 16, m.y + dy / l * 16); g.stroke();
+    }
+    if (m.valor > 1 && n < max) { n++; jBrilho(m, i, t, 12, "#8ff4ff"); }
+  }
+  for (let i = 0, c = 0; i < moedas.length && c < max; i++)
+    if (jPerto(moedas[i].x, moedas[i].y)) { c++; jBrilho(moedas[i], i, t, 13, "#ffd94a"); }
+
+  g.strokeStyle = "#d8f6ff"; g.lineWidth = 1.5;
+  for (const o of jOndas) {
+    const a = (t - o.t0) / o.d;
+    if (a >= 1) continue;
+    g.globalAlpha = 0.6 * (1 - a);
+    g.beginPath(); g.ellipse(o.x, o.y, 7 + a * 18, 3 + a * 7, 0, 0, TAU); g.stroke();
+  }
+}
+
+function jFrente(t) {
+  for (const o of jAneis) {
+    const a = (t - o.t0) / o.d;
+    if (a >= 1) continue;
+    const r = o.r0 + (o.r1 - o.r0) * (1 - (1 - a) * (1 - a));
+    g.globalAlpha = 1 - a; g.strokeStyle = o.cor; g.lineWidth = 1 + 3 * (1 - a);
+    g.beginPath(); g.arc(o.x, o.y, r, 0, TAU);
+    for (let i = 0; i < o.f; i++) {
+      const an = i * TAU / o.f + o.x, c = Math.cos(an), s = Math.sin(an);
+      g.moveTo(o.x + c * r * 1.15, o.y + s * r * 1.15);
+      g.lineTo(o.x + c * r * 1.5, o.y + s * r * 1.5);
+    }
+    g.stroke();
+  }
+  for (const b of jBits) {
+    const ms = t - b.t0, a = ms / b.d, s = ms / 1000;
+    if (a >= 1) continue;
+    let x = b.x + b.vx * s;
+    const y = b.y + b.vy * s + 0.5 * b.gr * s * s;
+    g.globalAlpha = Math.min(1, (1 - a) * 1.6);
+    if (b.tipo === 0) {
+      g.strokeStyle = b.cor; g.lineWidth = 1.2;
+      g.beginPath(); g.arc(x, y, b.r, 0, TAU); g.stroke();
+    } else if (b.tipo === 1) {
+      g.fillStyle = b.cor;
+      g.fillRect(x - b.r, y - 0.8, b.r * 2, 1.6); g.fillRect(x - 0.8, y - b.r, 1.6, b.r * 2);
+    } else if (b.tipo === 2) {
+      x += Math.sin(s * 9) * 4; g.globalAlpha *= 0.8;
+      elipse(g, x, y, b.r * 0.8, b.r, b.cor);
+      elipse(g, x + Math.sin(s * 14) * 2, y + b.r, b.r * 0.35, b.r * 0.5, b.cor);
+      elipse(g, x - b.r * 0.3, y - b.r * 0.15, 1.5, 2, "#345");
+      elipse(g, x + b.r * 0.3, y - b.r * 0.15, 1.5, 2, "#345");
+    } else if (b.tipo === 3) {
+      g.fillStyle = b.cor;
+      g.fillRect(x, y, b.r * 1.4, b.r * (0.3 + Math.abs(Math.sin(s * 11 + b.vx))));
+    } else if (b.tipo === 4) {
+      elipse(g, x, y, b.r * 1.4, b.r * 0.6, b.cor, s * 6 + b.vx);
+    } else elipse(g, x, y, b.r * 0.6, b.r * 0.9, b.cor);
+  }
+  let n = 0;
+  for (let i = 0; i < ini.a.length && n < 30; i++) {
+    const e = ini.a[i];
+    if (e.dead || !(e.elite || e.boss || e.r >= 26) || !(e.hp < e.max) || !jPerto(e.x, e.y)) continue;
+    n++;
+    const w = clamp(e.r * 1.8, 30, 90), x = e.x - w / 2, y = e.y - e.r - 9;
+    g.globalAlpha = 0.65; g.fillStyle = "#000"; g.fillRect(x - 1, y - 1, w + 2, 6);
+    g.globalAlpha = 1; g.fillStyle = e.elite || e.boss ? "#ffc533" : "#ff5a4d";
+    g.fillRect(x, y, w * clamp(e.hp / e.max, 0, 1), 4);
+  }
+}
+
+const _jExtras = extras;
+extras = function () {
+  if (!jTem()) return _jExtras.apply(this, arguments);
+  const t = jAgora();
+  g.save(); jFundo(t); g.restore();
+  const ret = _jExtras.apply(this, arguments);
+  g.save(); jFrente(t); g.restore();
+  return ret;
+};
+
+/* ---------- HUD ---------- */
+function jVinheta() {
+  if (jVin && jVinW === W && jVinH === H) return jVin;
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, W >> 2); c.height = Math.max(1, H >> 2);
+  const x = c.getContext("2d"), cx = c.width / 2, cy = c.height / 2;
+  const gr = x.createRadialGradient(cx, cy, Math.min(cx, cy) * 0.6, cx, cy, Math.hypot(cx, cy));
+  gr.addColorStop(0, "rgba(200,0,0,0)"); gr.addColorStop(1, "rgba(200,0,0,0.75)");
+  x.fillStyle = gr; x.fillRect(0, 0, c.width, c.height);
+  jVinW = W; jVinH = H;
+  return (jVin = c);
+}
+
+const _jHud = hud;
+hud = function () {
+  const ativo = jTem() && (estado === "jogo" || estado === "pausa");
+  const t = jAgora();
+  if (ativo && P.hp > 0 && P.hp / P.max < 0.25) {
+    g.save(); g.globalAlpha = 0.65 + 0.35 * Math.sin(t * 0.007);
+    g.drawImage(jVinheta(), 0, 0, W, H); g.restore();
+  }
+  const ret = _jHud.apply(this, arguments);
+  if (ativo && comboT > 0 && combo >= J_COMBO_MIN) {
+    if (t - jTSafe > 1000) {
+      const el = document.getElementById("safe");
+      jSafe = el ? el.offsetHeight : 0; jTSafe = t;
+    }
+    const f = clamp(comboT / 2, 0, 1), x = W / 2 - 60, y = jSafe + 108;
+    g.save(); g.globalAlpha = 0.5; g.fillStyle = "#000"; g.fillRect(x, y, 120, 4);
+    g.globalAlpha = 1; g.fillStyle = f > 0.35 ? "#ffd34d" : "#ff6b4a";
+    g.fillRect(x, y, 120 * f, 4); g.restore();
+  }
+  return ret;
+};
+})();
+</script>
 </body>
 </html>
