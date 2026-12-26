@@ -1191,5 +1191,171 @@ const dica = [...document.querySelectorAll(".tela p")]
 if (dica) dica.append(" Toque em 💨 ou aperte Espaço para dar dash e atravessar inimigos.");
 })();
 </script>
+<!-- ===== FOLHA BUMERANGUE: arma nova (Claude externo, maratona 2026-12-26) ===== -->
+<script>
+"use strict";
+(() => {
+if (window.folhaBoomOn) return;
+window.folhaBoomOn = true;
+
+UP.bumerangue = ["🪃", "Folha bumerangue", "Vai e volta cortando a horda", 5, 1];
+EVO.bumerangue = ["Tufão de Folhas", "três folhas douradas em leque"];
+
+const MAX_FOLHAS = 10, VIDA_MAX = 2.4, T_IDA = 0.6;
+const folhas = [];
+let espera = 0.4, lado = 1;
+
+function lanca(nv, alvo) {
+  const ang = Math.atan2(alvo.y - P.y, alvo.x - P.x);
+  const alcance = clamp(Math.hypot(alvo.x - P.x, alvo.y - P.y) + 80, 200, 330);
+
+  const leque = nv >= 5 ? [-0.24, 0, 0.24] : nv >= 3 ? [-0.08, 0.08] : [0];
+  lado = -lado;
+  let lancou = false;
+  for (const desvio of leque) {
+    if (folhas.length >= MAX_FOLHAS) break;
+    folhas.push({
+      x: P.x, y: P.y,
+      cx: Math.cos(ang + desvio), cy: Math.sin(ang + desvio),
+      lado: desvio ? Math.sign(desvio) : lado,
+      v0: 2 * alcance / T_IDA,
+      t: 0, volta: false, tv: 0, rastro: 0,
+      ouro: nv >= 5,
+      r: nv >= 5 ? 22 : 16,
+      dano: nv >= 5 ? 46 : 12 + 6 * nv,
+      ids: new Set()
+    });
+
+
+    lancou = true;
+  }
+  if (lancou) {
+    try { tom(320, 880, 0.16, "triangle", 0.05, 0); } catch (_) {}
+  }
+}
+
+// acerta tudo que o trecho percorrido neste frame cruzou
+function corta(f, x0, y0) {
+  const sx = f.x - x0, sy = f.y - y0, l2 = sx * sx + sy * sy;
+  const l = Math.sqrt(l2) || 1;
+  for (let i = ini.a.length - 1; i >= 0; i--) {
+    const e = ini.a[i];
+    if (!e || e.dead || f.ids.has(e.id)) continue;
+    const u = l2 ? clamp(((e.x - x0) * sx + (e.y - y0) * sy) / l2, 0, 1) : 0;
+    const dx = e.x - x0 - sx * u, dy = e.y - y0 - sy * u;
+
+
+    const alcance = e.r + f.r;
+    if (dx * dx + dy * dy > alcance * alcance) continue;
+    f.ids.add(e.id);
+    fere(e, f.dano, sx / l, sy / l, f.ouro ? 150 : 100);
+  }
+}
+
+function atualizaFolhas(dt) {
+  for (let i = folhas.length - 1; i >= 0; i--) {
+    const f = folhas[i], x0 = f.x, y0 = f.y;
+    let chegou = false;
+    f.t += dt;
+
+    if (!f.volta) {
+      const u = Math.min(1, f.t / T_IDA);
+      const frente = f.v0 * (1 - u), curva = 130 * u * f.lado;
+
+      f.x += (f.cx * frente - f.cy * curva) * dt;
+      f.y += (f.cy * frente + f.cx * curva) * dt;
+    } else {
+      f.tv += dt;
+      const dx = P.x - f.x, dy = P.y - f.y, d = Math.hypot(dx, dy) || 1;
+      const passo = Math.min(950, 80 + 1100 * f.tv) * dt;
+      if (d <= passo + 22) {
+        f.x = P.x; f.y = P.y; chegou = true;
+      } else {
+        const curva = 160 * Math.max(0, 1 - f.tv / 0.4) * f.lado * dt;
+        f.x += dx / d * passo - dy / d * curva;
+        f.y += dy / d * passo + dx / d * curva;
+      }
+    }
+
+    corta(f, x0, y0);
+
+
+
+    if (!f.volta && f.t >= T_IDA) {
+      f.volta = true;
+      f.ids.clear(); // nova perna: cada inimigo pode ser cortado de novo
+    }
+
+    f.rastro += dt;
+    if (q >= 0.5 && f.rastro >= 0.07) {
+      f.rastro = 0;
+      particulas(f.x, f.y, f.ouro ? "#ffd84a" : "#7fd657", 1, 30);
+    }
+
+    if (chegou || f.t >= VIDA_MAX) folhas.splice(i, 1);
+  }
+}
+
+
+const _bArmas = armas;
+armas = function (dt) {
+  const ret = _bArmas.apply(this, arguments);
+  if (!P) return ret;
+
+  atualizaFolhas(dt);
+
+  const nv = lv("bumerangue");
+  if (!nv) return ret;
+  espera -= dt;
+  if (espera <= 0) {
+    const alvo = maisPerto(1)[0];
+    if (alvo && folhas.length < MAX_FOLHAS) {
+      lanca(nv, alvo);
+      espera = (2.5 - 0.12 * (nv - 1)) * (1 - 0.1 * lv("cad"));
+    } else espera = 0.15;
+
+  }
+  return ret;
+};
+
+const _bExtras = extras;
+extras = function () {
+  const ret = _bExtras.apply(this, arguments);
+  if (!P || estado === "menu") return ret;
+  for (const f of folhas) {
+    const r = f.r;
+    g.save();
+    g.globalAlpha = 0.22;
+    elipse(g, f.x, f.y + 20, r, r * 0.4, "#000", 0);
+    g.globalAlpha = 1;
+    g.translate(f.x, f.y);
+    g.rotate(f.t * 18 * f.lado);
+
+    elipse(g, 0, 0, r * 1.35, r * 0.72, f.ouro ? "#9a6500" : "#1f5c22", 0);
+    elipse(g, 0, 0, r * 1.18, r * 0.57, f.ouro ? "#ffd23f" : "#57bd45", 0);
+    g.strokeStyle = f.ouro ? "#fff6bd" : "#d4f7a6";
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(-r * 1.65, 0);
+    g.lineTo(r * 1.05, 0);
+    for (const px of [-0.45, 0.15]) {
+      g.moveTo(px * r, 0); g.lineTo((px + 0.35) * r, -r * 0.35);
+      g.moveTo(px * r, 0); g.lineTo((px + 0.35) * r, r * 0.35);
+    }
+    g.stroke();
+    g.restore();
+  }
+  return ret;
+};
+
+
+const _bComeca = comeca;
+comeca = function () {
+  folhas.length = 0;
+  espera = 0.4;
+  return _bComeca.apply(this, arguments);
+};
+})();
+</script>
 </body>
 </html>
